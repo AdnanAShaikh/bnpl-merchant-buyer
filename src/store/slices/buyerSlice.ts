@@ -82,7 +82,7 @@ export const fetchMarketplaceMerchants = createAsyncThunk<
   { rejectValue: string }
 >("buyer/fetchMarketplaceMerchants", async (_, { rejectWithValue }) => {
   try {
-    const res = await apiFetch("/api/merchant/marketplace");
+    const res = await apiFetch("/api/buyer/marketplace");
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || "Failed to fetch merchants");
     return data;
@@ -100,7 +100,7 @@ export const fetchMarketplaceMerchantProducts = createAsyncThunk<
   "buyer/fetchMarketplaceMerchantProducts",
   async (merchantId, { rejectWithValue }) => {
     try {
-      const res = await apiFetch(`/api/merchant/marketplace/${merchantId}`);
+      const res = await apiFetch(`/api/buyer/marketplace/${merchantId}`);
       const data = await res.json();
       if (!res.ok)
         throw new Error(data.message || "Failed to fetch merchant products");
