@@ -7,7 +7,8 @@ import authReducer from "./slices/authSlice";
 import productReducer from "./slices/productSlice";   
 import orderReducer from "./slices/orderSlice";   
 import merchantReducer from "./slices/merchantSlice";   
-import buyerReducer from "./slices/buyerSlice";   
+import buyerReducer from "./slices/buyerSlice";
+import tokenReducer from "./slices/tokenSlice";
 
 // ← explicit localStorage storage object instead of import
 const storage = {
@@ -29,8 +30,9 @@ export const store = configureStore({
     auth: persistedReducer,
     product: productReducer,   
     order: orderReducer,   
-    merchant: merchantReducer,   
+    merchant: merchantReducer,
     buyer: buyerReducer,
+    token: tokenReducer,   // in-memory only — NOT persisted (raw PAT must never hit storage)
 
 
   },

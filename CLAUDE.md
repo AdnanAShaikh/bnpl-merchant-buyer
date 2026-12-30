@@ -37,9 +37,9 @@ Do not call `fetch` directly from slices or screens — route through `apiFetch`
 
 ### State ([src/store/](src/store/))
 
-Redux Toolkit with five slices under [src/store/slices/](src/store/slices/): `auth`, `product`, `order`, `merchant`, `buyer`. Async work lives in `createAsyncThunk` thunks that call `apiFetch` and return typed payloads.
+Redux Toolkit with six slices under [src/store/slices/](src/store/slices/): `auth`, `product`, `order`, `merchant`, `buyer`, `token`. Async work lives in `createAsyncThunk` thunks that call `apiFetch` and return typed payloads.
 
-`auth` is wrapped in `redux-persist` with an explicit localStorage adapter (see [src/store/store.ts](src/store/store.ts)); only the `user` field is whitelisted. The other slices are in-memory only. `FLUSH/REHYDRATE/PAUSE/PERSIST/PURGE/REGISTER` are excluded from the serializable-check middleware — don't re-add them.
+`auth` is wrapped in `redux-persist` with an explicit localStorage adapter (see [src/store/store.ts](src/store/store.ts)); only the `user` field is whitelisted. The other slices are in-memory only. **`token` must never be persisted** — its `newToken` field holds the one-time raw PAT value; keeping it out of the persist whitelist is deliberate. `FLUSH/REHYDRATE/PAUSE/PERSIST/PURGE/REGISTER` are excluded from the serializable-check middleware — don't re-add them.
 
 Use the typed hooks from [src/store/hooks.ts](src/store/hooks.ts) (`useAppDispatch`, `useAppSelector`) rather than the untyped `react-redux` ones.
 
@@ -48,5 +48,7 @@ Logout flow is backend-dependent: `logoutUser` (authSlice) POSTs to `/api/auth/l
 ### Screens and components
 
 Screens are organized by role: [src/screens/buyer/](src/screens/buyer/) and [src/screens/merchant/](src/screens/merchant/), each with `Orders`, plus role-specific subtrees (`Marketplace-Products`, `MerchantList` for buyers; `Product` for merchants). Shared UI primitives (`DataTable`, `Input`, `SelectField`, `DateField`, `FileInput`, two role-specific sidebars) live in [src/components/](src/components/).
+
+One screen serves both roles: [src/screens/settings/SettingsScreen.tsx](src/screens/settings/SettingsScreen.tsx), mounted at `/buyer/settings` and `/merchant/settings` (reached from a "Settings" item in each sidebar). It picks its layout wrapper from the authed `role` and hosts the **"Connect to Claude"** flow — generate / list / revoke Personal Access Tokens (`token` slice → `/api/pat`) and the setup guide for Claude's custom connector. The MCP connector URL is a single `MCP_CONNECTOR_URL` constant at the top of the screen (overridable via `VITE_MCP_URL`). The raw token is revealed once in a modal and then cleared from Redux via `clearNewToken` — never persisted, never re-fetchable.
 
 UI stack: MUI v9 + Emotion + Tailwind v4 (via `@tailwindcss/vite`), `recharts` for charts, `react-toastify` for notifications, `@mui/x-date-pickers` + `date-fns` for dates.

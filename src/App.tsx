@@ -28,6 +28,7 @@ import BuyerMerchantsListingScreen from "./screens/buyer/MerchantList/BuyerMerch
 import BuyerMerchantsViewScreen from "./screens/buyer/MerchantList/BuyerMerchantsViewScreen";
 import BuyerOrderViewScreen from "./screens/buyer/Orders/BuyerOrderViewScreen";
 import MerchantOrderViewScreen from "./screens/merchant/Orders/MerchantOrderViewScreen";
+import SettingsScreen from "./screens/settings/SettingsScreen";
 
 function App() {
   const authUser = useAppSelector(selectAuthUser);
@@ -154,6 +155,7 @@ function App() {
                   path="/buyer/merchant/:id"
                   element={<BuyerMerchantsViewScreen />}
                 />
+                <Route path="/buyer/settings" element={<SettingsScreen />} />
 
                 {/* Prevent buyer from accessing merchant routes */}
                 <Route
@@ -198,6 +200,7 @@ function App() {
                   path="/merchant/product/edit/:id"
                   element={<MerchantEditProductScreen />}
                 />
+                <Route path="/merchant/settings" element={<SettingsScreen />} />
 
                 {/* Prevent merchant from accessing buyer routes */}
                 <Route
