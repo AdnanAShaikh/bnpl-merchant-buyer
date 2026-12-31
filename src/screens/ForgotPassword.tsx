@@ -13,7 +13,10 @@ export const ForgotPassword = () => {
     const [password, setPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
     const [error, setError] = useState("");
-    const [timeLeft, setTimeLeft] = useState(15 * 60);
+    // Absolute expiry (ms) from the reset token, so the countdown is accurate
+    // and survives a page refresh instead of restarting from the full window.
+    const [expiresAt, setExpiresAt] = useState<number | null>(null);
+    const [timeLeft, setTimeLeft] = useState(7 * 60);
 
     useEffect(() => {
 
@@ -27,6 +30,16 @@ export const ForgotPassword = () => {
 
             if (!res.ok) {
                 navigate("/");
+                return;
+            }
+
+            const data = await res.json();
+
+            if (data?.expiresAt) {
+                setExpiresAt(data.expiresAt);
+                setTimeLeft(
+                    Math.max(0, Math.round((data.expiresAt - Date.now()) / 1000))
+                );
             }
 
             } catch {
@@ -40,29 +53,59 @@ export const ForgotPassword = () => {
 
         useEffect(() => {
 
-        const timer = setInterval(() => {
+        if (expiresAt == null) return;
 
-            setTimeLeft((prev) => {
+        const tick = () => {
 
-            if (prev <= 1) {
+            const remaining = Math.max(
+                0,
+                Math.round((expiresAt - Date.now()) / 1000)
+            );
 
-                clearInterval(timer);
+            setTimeLeft(remaining);
+
+            if (remaining <= 0) {
 
                 toast.error(
                 "Reset password session expired"
                 );
 
                 navigate("/");
-
-                return 0;
             }
+        };
 
-            return prev - 1;
-            });
+        tick();
 
-        }, 1000);
+        const timer = setInterval(tick, 1000);
 
         return () => clearInterval(timer);
+
+        }, [expiresAt, navigate]);
+
+        // Warn before the browser back button leaves this page: going back
+        // discards the reset session and a fresh OTP must be verified again.
+        useEffect(() => {
+
+        window.history.pushState(null, "", window.location.href);
+
+        const handlePopState = () => {
+
+            const leave = window.confirm(
+                "If you go back you'll need to request a new OTP and verify it again. Leave this page?"
+            );
+
+            if (leave) {
+                navigate("/");
+            } else {
+                // Cancel the back navigation by re-trapping the history entry.
+                window.history.pushState(null, "", window.location.href);
+            }
+        };
+
+        window.addEventListener("popstate", handlePopState);
+
+        return () =>
+            window.removeEventListener("popstate", handlePopState);
 
         }, [navigate]);
 
