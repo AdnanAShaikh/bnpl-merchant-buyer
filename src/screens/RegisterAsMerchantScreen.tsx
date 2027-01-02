@@ -875,12 +875,65 @@ const PowerOfAttorney = ({ data, onChange, errors }: any) => (
   </div>
 );
 
+// Shared by the UI below and the required-upload validation in handleNext.
+const MERCHANT_DOCUMENTS: {
+  documentType: string;
+  label: string;
+  hint?: string;
+  required: boolean;
+}[] = [
+  {
+    documentType: "commercial_registration",
+    label: "Valid Commercial Registration",
+    hint: "An official copy of the Commercial Register for commercial activity and type of company.",
+    required: true,
+  },
+  {
+    documentType: "power_of_attorney_representative",
+    label: "Power of Attorney Representative ID",
+    hint: undefined,
+    required: true,
+  },
+  {
+    documentType: "audited_financial_accounts",
+    label: "Audited Financial Accounts",
+    hint: "Period of last year.",
+    required: true,
+  },
+  {
+    documentType: "vat_returns",
+    label: "VAT Returns",
+    hint: "Period of last 4 quarters.",
+    required: true,
+  },
+  {
+    documentType: "bank_statements",
+    label: "Bank Issued and Certified IBAN Letter",
+    hint: "Period of last 6 months.",
+    required: true,
+  },
+  {
+    documentType: "power_of_attorney",
+    label: "Power of Attorney Document",
+    hint: undefined,
+    required: true,
+  },
+  {
+    documentType: "vat_registration_certificate",
+    label: "VAT Registration Certificate",
+    hint: undefined,
+    required: true,
+  },
+];
+
 const SupportingDocuments = ({
   docFiles,
   onFileChange,
+  errors,
 }: {
   docFiles: Record<string, File | null>;
   onFileChange: (documentType: string, file: File | null) => void;
+  errors: Record<string, string>;
 }) => (
   <div className="flex flex-col gap-5">
     <p className="text-sm text-gray-500 leading-relaxed">
@@ -895,50 +948,7 @@ const SupportingDocuments = ({
         lost if the page is refreshed. You may need to upload them again.
       </p>
     </div>
-    {[
-      {
-        documentType: "commercial_registration",
-        label: "Valid Commercial Registration",
-        hint: "An official copy of the Commercial Register for commercial activity and type of company.",
-        required: true,
-      },
-      {
-        documentType: "power_of_attorney_representative",
-        label: "Power of Attorney Representative ID",
-        hint: undefined,
-        required: true,
-      },
-      {
-        documentType: "audited_financial_accounts",
-        label: "Audited Financial Accounts",
-        hint: "Period of last year.",
-        required: true,
-      },
-      {
-        documentType: "vat_returns",
-        label: "VAT Returns",
-        hint: "Period of last 4 quarters.",
-        required: true,
-      },
-      {
-        documentType: "bank_statements",
-        label: "Bank Issued and Certified IBAN Letter",
-        hint: "Period of last 6 months.",
-        required: true,
-      },
-      {
-        documentType: "power_of_attorney",
-        label: "Power of Attorney Document",
-        hint: undefined,
-        required: true,
-      },
-      {
-        documentType: "vat_registration_certificate",
-        label: "VAT Registration Certificate",
-        hint: undefined,
-        required: true,
-      },
-    ].map((doc) => (
+    {MERCHANT_DOCUMENTS.map((doc) => (
       <FileInput
         key={doc.documentType}
         label={doc.label}
@@ -946,6 +956,7 @@ const SupportingDocuments = ({
         required={doc.required}
         onFileSelected={(file) => onFileChange(doc.documentType, file)}
         selectedFile={docFiles[doc.documentType] ?? null}
+        error={errors[doc.documentType]}
       />
     ))}
   </div>
@@ -1312,6 +1323,14 @@ const RegisterAsMerchantScreen = () => {
     setGnplData((p) => ({ ...p, [k]: v }));
   const patchDocFile = (documentType: string, file: File | null) => {
     setDocFiles((prev) => ({ ...prev, [documentType]: file }));
+    if (file) {
+      setErrors((prev) => {
+        if (!prev[documentType]) return prev;
+        const next = { ...prev };
+        delete next[documentType];
+        return next;
+      });
+    }
   };
 
   useEffect(() => {
@@ -1345,6 +1364,22 @@ const RegisterAsMerchantScreen = () => {
       setErrors(errs);
       return;
     }
+
+    // ── Step 3: Supporting Documents — every required document must be uploaded ──
+    if (activeStep === 3) {
+      const docErrs: Record<string, string> = {};
+      MERCHANT_DOCUMENTS.forEach((doc) => {
+        if (doc.required && !docFiles[doc.documentType]) {
+          docErrs[doc.documentType] = `${doc.label} is required`;
+        }
+      });
+      if (Object.keys(docErrs).length > 0) {
+        setErrors(docErrs);
+        toast.error("Please upload all required documents before continuing.");
+        return;
+      }
+    }
+
     setErrors({});
 
     if (activeStep === 0 && !isEmailVerified) {
@@ -1631,6 +1666,7 @@ const RegisterAsMerchantScreen = () => {
               <SupportingDocuments
                 docFiles={docFiles}
                 onFileChange={patchDocFile}
+                errors={errors}
               />
             )}
             {activeStep === 4 && (

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import SidebarBuyer from "../../../components/SidebarBuyer";
+import RepaymentSchedule from "../../../components/RepaymentSchedule";
 import { useAppDispatch } from "../../../store/hooks";
 import { fetchBuyerOrderById } from "../../../store/slices/orderSlice";
 
@@ -265,6 +266,16 @@ const BuyerOrderViewScreen = () => {
               )}
             </div>
           </div>
+
+          {/* Repayment schedule (active / completed orders) */}
+          {(order.status === "ACTIVE" || order.status === "COMPLETED") && (
+            <div className="bg-white rounded-2xl border border-gray-100 p-6">
+              <h2 className="text-sm font-bold text-primary mb-4">
+                Repayment Schedule
+              </h2>
+              <RepaymentSchedule orderId={order.id} />
+            </div>
+          )}
         </div>
 
         {/* ── Right column (1/3): Merchant, Address, Contact ── */}
