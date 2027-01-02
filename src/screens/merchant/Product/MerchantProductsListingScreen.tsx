@@ -14,7 +14,6 @@ import {
   type Product,
 } from "../../../store/slices/productSlice";
 
-const NAVY = "#1a2a4a";
 
 // ─── Status display ───────────────────────────────────────────────────────────
 const STATUS_META: Record<string, { label: string; cls: string; fill: string }> = {
@@ -72,7 +71,19 @@ const MerchantProductsListingScreen = () => {
 
   // ── Columns ──
   const COLUMNS: ColumnDef<Product>[] = [
-    { key: "id", label: "ID", render: (v) => <span className="font-semibold text-primary">#{String(v)}</span> },
+    {
+      key: "id",
+      label: "ID",
+      render: (v, row) => (
+        <button
+          type="button"
+          onClick={() => navigate(`/merchant/product/edit/${row.id}`)}
+          className="font-semibold text-blue-600 underline cursor-pointer hover:text-blue-700"
+        >
+          #{String(v)}
+        </button>
+      ),
+    },
     {
       key: "name",
       label: "Product",
@@ -177,7 +188,7 @@ const MerchantProductsListingScreen = () => {
             </div>
           ) : (
             <div className="flex items-center gap-4">
-              <div className="w-[160px] h-[160px] flex-shrink-0">
+              <div className="relative w-[160px] h-[160px] flex-shrink-0">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -190,23 +201,16 @@ const MerchantProductsListingScreen = () => {
                       startAngle={90}
                       endAngle={-270}
                       strokeWidth={0}
-                      labelLine={false}
-                      label={({ cx, cy }: any) => (
-                        <>
-                          <text x={cx} y={cy - 6} textAnchor="middle" style={{ fontSize: 22, fontWeight: 700, fill: NAVY }}>
-                            {totalProducts}
-                          </text>
-                          <text x={cx} y={cy + 13} textAnchor="middle" style={{ fontSize: 11, fill: "#9CA3AF" }}>
-                            Products
-                          </text>
-                        </>
-                      )}
                     >
                       {donutData.map((d, i) => <Cell key={i} fill={d.fill} />)}
                     </Pie>
                     <Tooltip formatter={(v: any, n: any) => [`${v} product${v === 1 ? "" : "s"}`, n]} />
                   </PieChart>
                 </ResponsiveContainer>
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="text-[22px] font-bold text-primary leading-none">{totalProducts}</span>
+                  <span className="text-[11px] text-gray-400 mt-1">Products</span>
+                </div>
               </div>
 
               {/* Legend */}

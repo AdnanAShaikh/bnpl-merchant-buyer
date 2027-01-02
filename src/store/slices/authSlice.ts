@@ -123,6 +123,7 @@ type EmailOtpResponse = {
 export interface BuyerProfile {
   id:     number;
   status: string;
+  creditLimit?: string | number | null; // Decimal → string; Gate-2 underwriting limit
   user:   { id: number; email: string; name: string | null; role: string };
   companyDetails:  any;
   powerOfAttorney: any;

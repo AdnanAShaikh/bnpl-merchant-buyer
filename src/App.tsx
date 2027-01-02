@@ -27,6 +27,8 @@ import MerchantEditProductScreen from "./screens/merchant/Product/MerchantEditPr
 import BuyerMerchantsListingScreen from "./screens/buyer/MerchantList/BuyerMerchantsListingScreen";
 import BuyerMerchantsViewScreen from "./screens/buyer/MerchantList/BuyerMerchantsViewScreen";
 import BuyerOrderViewScreen from "./screens/buyer/Orders/BuyerOrderViewScreen";
+import BuyerPaymentsScreen from "./screens/buyer/Payments/BuyerPaymentsScreen";
+import BuyerPaymentResultScreen from "./screens/buyer/Payments/BuyerPaymentResultScreen";
 import MerchantOrderViewScreen from "./screens/merchant/Orders/MerchantOrderViewScreen";
 import SettingsScreen from "./screens/settings/SettingsScreen";
 
@@ -156,6 +158,19 @@ function App() {
                   element={<BuyerMerchantsViewScreen />}
                 />
                 <Route path="/buyer/settings" element={<SettingsScreen />} />
+
+                <Route
+                  path="/buyer/payments"
+                  element={<BuyerPaymentsScreen />}
+                />
+                <Route
+                  path="/buyer/payment/success"
+                  element={<BuyerPaymentResultScreen variant="success" />}
+                />
+                <Route
+                  path="/buyer/payment/cancel"
+                  element={<BuyerPaymentResultScreen variant="cancel" />}
+                />
 
                 {/* Prevent buyer from accessing merchant routes */}
                 <Route

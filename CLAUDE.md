@@ -37,7 +37,7 @@ Do not call `fetch` directly from slices or screens — route through `apiFetch`
 
 ### State ([src/store/](src/store/))
 
-Redux Toolkit with six slices under [src/store/slices/](src/store/slices/): `auth`, `product`, `order`, `merchant`, `buyer`, `token`. Async work lives in `createAsyncThunk` thunks that call `apiFetch` and return typed payloads.
+Redux Toolkit with eight slices under [src/store/slices/](src/store/slices/): `auth`, `product`, `order`, `merchant`, `buyer`, `token`, `payment`, `wallet`. Async work lives in `createAsyncThunk` thunks that call `apiFetch` and return typed payloads. `payment` (buyer: order schedule, payments overview, account statement, mock checkout) and `wallet` (merchant payout ledger) are both in-memory.
 
 `auth` is wrapped in `redux-persist` with an explicit localStorage adapter (see [src/store/store.ts](src/store/store.ts)); only the `user` field is whitelisted. The other slices are in-memory only. **`token` must never be persisted** — its `newToken` field holds the one-time raw PAT value; keeping it out of the persist whitelist is deliberate. `FLUSH/REHYDRATE/PAUSE/PERSIST/PURGE/REGISTER` are excluded from the serializable-check middleware — don't re-add them.
 
@@ -50,5 +50,11 @@ Logout flow is backend-dependent: `logoutUser` (authSlice) POSTs to `/api/auth/l
 Screens are organized by role: [src/screens/buyer/](src/screens/buyer/) and [src/screens/merchant/](src/screens/merchant/), each with `Orders`, plus role-specific subtrees (`Marketplace-Products`, `MerchantList` for buyers; `Product` for merchants). Shared UI primitives (`DataTable`, `Input`, `SelectField`, `DateField`, `FileInput`, two role-specific sidebars) live in [src/components/](src/components/).
 
 One screen serves both roles: [src/screens/settings/SettingsScreen.tsx](src/screens/settings/SettingsScreen.tsx), mounted at `/buyer/settings` and `/merchant/settings` (reached from a "Settings" item in each sidebar). It picks its layout wrapper from the authed `role` and hosts the **"Connect to Claude"** flow — generate / list / revoke Personal Access Tokens (`token` slice → `/api/pat`) and the setup guide for Claude's custom connector. The MCP connector URL is a single `MCP_CONNECTOR_URL` constant at the top of the screen (overridable via `VITE_MCP_URL`). The raw token is revealed once in a modal and then cleared from Redux via `clearNewToken` — never persisted, never re-fetchable.
+
+Money screens (buyer repayments / merchant payouts) are backed by the server's installment-payment feature — see `../documentation/installment-payments-and-ledgers.txt`:
+- Buyer **Payments** (`/buyer/payments`, `BuyerPaymentsScreen`): a **Due** tab (pay the next installment per active order via the mock checkout) and a **Statement** tab (account ledger from `/api/payment/statement`). The per-order `RepaymentSchedule` card also appears in the buyer order view.
+- Merchant **Wallet** (`/merchant/wallet`, `MerchantWalletScreen`): real payout ledger from `/api/wallet` (was a hardcoded demo stub).
+- Both **dashboards** are driven by real data (no demo constants): the buyer dashboard from orders + statement + payments overview + `creditLimit` from `/api/buyer/me`; the merchant dashboard from orders + wallet + buyers. Listing tables render clickable id / reg-no / plan-name links to the relevant view/edit screens (blue + underline).
+- Recharts donut **center labels** are rendered as an absolutely-positioned overlay over the chart container (not the `<Pie label>` prop), because recharts only positions a Pie label after its animation finishes, making the number appear late. Keep this pattern for any future center-labelled pie.
 
 UI stack: MUI v9 + Emotion + Tailwind v4 (via `@tailwindcss/vite`), `recharts` for charts, `react-toastify` for notifications, `@mui/x-date-pickers` + `date-fns` for dates.

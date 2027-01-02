@@ -16,7 +16,6 @@ import {
   selectMyOrdersError,
 } from "../../../store/slices/orderSlice";
 
-const NAVY = "#1a2a4a";
 
 // ─── Types (mirrors backend Order + orderInclude) ─────────────────────────────
 interface Order {
@@ -330,8 +329,14 @@ const MerchantOrdersListingScreen = () => {
     {
       key: "id",
       label: "Order #",
-      render: (v) => (
-        <span className="font-semibold text-primary">#{String(v)}</span>
+      render: (v, row) => (
+        <button
+          type="button"
+          onClick={() => navigate(`/merchant/order/${row.id}`)}
+          className="font-semibold text-blue-600 underline cursor-pointer hover:text-blue-700"
+        >
+          #{String(v)}
+        </button>
       ),
     },
     {
@@ -526,7 +531,7 @@ const MerchantOrdersListingScreen = () => {
             </div>
           ) : (
             <div className="flex items-center gap-4">
-              <div className="w-[160px] h-[160px] flex-shrink-0">
+              <div className="relative w-[160px] h-[160px] flex-shrink-0">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -539,31 +544,6 @@ const MerchantOrdersListingScreen = () => {
                       startAngle={90}
                       endAngle={-270}
                       strokeWidth={0}
-                      labelLine={false}
-                      label={({ cx, cy }: any) => (
-                        <>
-                          <text
-                            x={cx}
-                            y={cy - 6}
-                            textAnchor="middle"
-                            style={{
-                              fontSize: 22,
-                              fontWeight: 700,
-                              fill: NAVY,
-                            }}
-                          >
-                            {totalOrders}
-                          </text>
-                          <text
-                            x={cx}
-                            y={cy + 13}
-                            textAnchor="middle"
-                            style={{ fontSize: 11, fill: "#9CA3AF" }}
-                          >
-                            Orders
-                          </text>
-                        </>
-                      )}
                     >
                       {donutData.map((d, i) => (
                         <Cell key={i} fill={d.fill} />
@@ -577,6 +557,12 @@ const MerchantOrdersListingScreen = () => {
                     />
                   </PieChart>
                 </ResponsiveContainer>
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="text-[22px] font-bold text-primary leading-none">
+                    {totalOrders}
+                  </span>
+                  <span className="text-[11px] text-gray-400 mt-1">Orders</span>
+                </div>
               </div>
               <div className="flex flex-col gap-2 flex-1">
                 {donutData.map((d) => (

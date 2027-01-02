@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useAppDispatch } from "../store/hooks";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { logoutUser } from "../store/slices/authSlice";
 import DialogContent from "@mui/material/DialogContent";
 import Dialog from "@mui/material/Dialog";
@@ -106,9 +106,8 @@ const NAV_ITEMS = [
     ),
   },
   {
-    label: "Invoices",
-    path: "/buyer/invoices",
-    disabled: true,
+    label: "Payments",
+    path: "/buyer/payments",
     icon: (
       <svg
         className="w-5 h-5"
@@ -235,6 +234,7 @@ const SidebarBuyer = ({ children }: SidebarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
+  const authUser = useAppSelector((state: any) => state.auth?.user);
   const [notifCount] = useState(3);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -320,6 +320,11 @@ const SidebarBuyer = ({ children }: SidebarProps) => {
 
         {/* Nav */}
         <nav className="flex-1 px-3 py-2 overflow-y-auto">
+          {/* Greeting */}
+          <div className="px-3 pt-1 pb-3 text-sm">
+            <span className="text-white/50">Hi,</span>{" "}
+            <span className="font-semibold text-white">{authUser?.name || "there"}</span>
+          </div>
           {NAV_ITEMS.map((item) => {
             const active = location.pathname === item.path;
             return (

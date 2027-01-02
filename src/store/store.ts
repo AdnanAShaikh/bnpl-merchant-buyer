@@ -9,6 +9,8 @@ import orderReducer from "./slices/orderSlice";
 import merchantReducer from "./slices/merchantSlice";   
 import buyerReducer from "./slices/buyerSlice";
 import tokenReducer from "./slices/tokenSlice";
+import paymentReducer from "./slices/paymentSlice";
+import walletReducer from "./slices/walletSlice";
 
 // ← explicit localStorage storage object instead of import
 const storage = {
@@ -33,6 +35,8 @@ export const store = configureStore({
     merchant: merchantReducer,
     buyer: buyerReducer,
     token: tokenReducer,   // in-memory only — NOT persisted (raw PAT must never hit storage)
+    payment: paymentReducer,   // in-memory only
+    wallet: walletReducer,     // in-memory only
 
 
   },

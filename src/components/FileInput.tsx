@@ -16,6 +16,8 @@ interface FileInputProps {
   // ── Collect mode (create/register screens where ID doesn't exist yet) ──
   onFileSelected?: (file: File | null) => void;
   selectedFile?:   File | null;
+  // External validation error (e.g. "required" enforcement on a form step)
+  error?:          string;
 }
 
 export const FileInput = ({
@@ -28,10 +30,14 @@ export const FileInput = ({
   onUploaded,
   onFileSelected,
   selectedFile,
+  error: externalError,
 }: FileInputProps) => {
   const [fileName, setFileName] = useState<string | null>(null);
   const [status,   setStatus]   = useState<UploadStatus>("idle");
   const [error,    setError]    = useState<string | null>(null);
+
+  // Show a validation error (from the parent form) only while no file is chosen.
+  const showValidationError = !!externalError && status === "idle";
 
   // Sync selectedFile prop into local state (collect mode)
   useEffect(() => {
@@ -104,6 +110,7 @@ export const FileInput = ({
         ${status === "success"   ? "border-green-400 bg-green-50"
         : status === "error"     ? "border-red-400 bg-red-50"
         : status === "uploading" ? "border-blue-300 bg-blue-50 cursor-not-allowed"
+        : showValidationError    ? "border-red-400 bg-red-50"
         : "border-gray-300 hover:border-primary hover:bg-gray-50"}`}
       >
         {/* Icon */}
@@ -147,6 +154,10 @@ export const FileInput = ({
           onChange={handleChange}
         />
       </label>
+
+      {showValidationError && (
+        <p className="text-xs text-red-500 pl-1">{externalError}</p>
+      )}
     </div>
   );
 };

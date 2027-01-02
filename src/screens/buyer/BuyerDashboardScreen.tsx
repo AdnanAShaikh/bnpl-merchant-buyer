@@ -1,135 +1,82 @@
-import { useState } from "react";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import SidebarBuyer from "../../components/SidebarBuyer";
 import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
+  PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
+  AreaChart, Area, XAxis, YAxis, CartesianGrid,
 } from "recharts";
-import { useAppSelector } from "../../store/hooks";
-import { selectAuthUser } from "../../store/slices/authSlice";
-
-// ─── Demo Data ────────────────────────────────────────────────────────────────
-const CREDIT_UTILISED = 132541;
-const CREDIT_TOTAL = 150000;
-const CREDIT_AVAILABLE = CREDIT_TOTAL - CREDIT_UTILISED;
-const TOTAL_ORDERS = 46;
-const MONTHLY_AVG = 3464.96;
-
-const REPAYMENTS = {
-  totalPaid: 24813.38,
-  outstanding: 50799.63,
-  totalPaymentsMade: 34,
-  remainingPayments: 32,
-  inTransit: 72750.0,
-  disputed: 0.0,
-  returned: 0.0,
-  completed: 86638.0,
-  paidPct: 0,
-};
-
-const DONUT_DATA = [
-  { name: "Credit Paid", value: REPAYMENTS.paidPct || 1, color: "#1a3a6a" },
-  {
-    name: "Outstanding",
-    value: 100 - (REPAYMENTS.paidPct || 1),
-    color: "#E5E7EB",
-  },
-];
-
-const UPCOMING_PAYMENTS = [
-  { orderId: "#2", amount: "SAR 5512.5", due: "Due on 21-10-2024" },
-  { orderId: "#2", amount: "SAR 5512.5", due: "Due on 28-10-2024" },
-  { orderId: "#4", amount: "SAR 2143", due: "Due on 29-10-2024" },
-];
-
-// Line chart data — bell-curve-like spike at Jun 2025
-const MONTHS = [
-  "Apr 2025",
-  "May 2025",
-  "Jun 2025",
-  "Jul 2025",
-  "Aug 2025",
-  "Sep 2025",
-  "Oct 2025",
-  "Nov 2025",
-  "Dec 2025",
-  "Jan 2026",
-  "Feb 2026",
-  "Mar 2026",
-  "Apr 2026",
-];
-
-const SERIES_BY_TAB: Record<ChartTab, number[]> = {
-  "Total Orders": [
-    0.01, 0.15, 1, 0.3, 0.05, 0.02, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01,
-  ],
-  Returns: [0, 0.02, 0.08, 0.05, 0.01, 0, 0.01, 0, 0.02, 0.01, 0, 0.01, 0.01],
-  Outstanding: [
-    0.2, 0.35, 0.9, 0.75, 0.6, 0.45, 0.5, 0.4, 0.55, 0.7, 0.65, 0.8, 0.85,
-  ],
-};
-
-const CHART_DATA_BY_TAB: Record<ChartTab, { month: string; value: number }[]> =
-  {
-    "Total Orders": MONTHS.map((m, i) => ({
-      month: m,
-      value: SERIES_BY_TAB["Total Orders"][i],
-    })),
-    Returns: MONTHS.map((m, i) => ({
-      month: m,
-      value: SERIES_BY_TAB["Returns"][i],
-    })),
-    Outstanding: MONTHS.map((m, i) => ({
-      month: m,
-      value: SERIES_BY_TAB["Outstanding"][i],
-    })),
-  };
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import {
+  fetchMyBuyerProfile,
+  selectBuyerProfile,
+} from "../../store/slices/authSlice";
+import {
+  fetchMyOrders,
+  selectMyOrders,
+  selectMyOrdersLoading,
+  type Order,
+} from "../../store/slices/orderSlice";
+import {
+  fetchStatement,
+  fetchPaymentsOverview,
+  startInstallmentCheckout,
+  selectStatement,
+  selectStatementLoading,
+  selectOverview,
+  selectCheckoutLoading,
+} from "../../store/slices/paymentSlice";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const fmt = (n: number) =>
-  "SAR " +
-  n.toLocaleString("en-SA", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  "SAR " + n.toLocaleString("en-SA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 
-// Credit limit card
-const CreditLimitCard = () => {
-  const pct = Math.round((CREDIT_UTILISED / CREDIT_TOTAL) * 100);
+const lastMonths = (count: number) => {
+  const out: { key: string; label: string }[] = [];
+  const d = new Date();
+  d.setDate(1);
+  for (let i = count - 1; i >= 0; i--) {
+    const m = new Date(d.getFullYear(), d.getMonth() - i, 1);
+    out.push({
+      key: `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}`,
+      label: m.toLocaleDateString("en-GB", { month: "short", year: "numeric" }),
+    });
+  }
+  return out;
+};
+
+const monthKeyOf = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+
+type ChartTab = "Order Value" | "Order Count" | "Payments";
+
+// ─── Credit limit card ──────────────────────────────────────────────────────
+const CreditLimitCard = ({
+  creditLimit,
+  utilised,
+}: {
+  creditLimit: number;
+  utilised: number;
+}) => {
+  const hasLimit = creditLimit > 0;
+  const available = hasLimit ? Math.max(creditLimit - utilised, 0) : 0;
+  const pct = hasLimit ? Math.min(Math.round((utilised / creditLimit) * 100), 100) : 0;
+
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-5">
       <div className="flex items-center justify-between mb-1">
         <p className="text-sm text-gray-500">Available Credit Limit</p>
-        <button className="text-gray-300 hover:text-gray-500 transition-colors">
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={1.8}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-        </button>
       </div>
       <p className="text-2xl font-bold text-primary mb-4">
-        {fmt(CREDIT_AVAILABLE)}
+        {hasLimit ? fmt(available) : "Not set"}
       </p>
 
-      {/* Progress bar */}
       <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden mb-2">
         <div
           className="h-full rounded-full bg-[#e8a020] transition-all duration-700"
@@ -137,23 +84,15 @@ const CreditLimitCard = () => {
         />
       </div>
       <div className="flex items-center justify-between">
-        <p className="text-xs text-gray-400">
-          Credit Limit Utilised / Total Credit Limit
-        </p>
+        <p className="text-xs text-gray-400">Credit Utilised / Total Credit Limit</p>
         <p className="text-xs font-semibold text-gray-600">
-          SAR{" "}
-          {CREDIT_UTILISED.toLocaleString("en-SA", {
-            minimumFractionDigits: 2,
-          })}{" "}
-          / SAR{" "}
-          {CREDIT_TOTAL.toLocaleString("en-SA", { minimumFractionDigits: 2 })}
+          {hasLimit ? `${fmt(utilised)} / ${fmt(creditLimit)}` : "—"}
         </p>
       </div>
     </div>
   );
 };
 
-// Stat tile
 const StatTile = ({ label, value }: { label: string; value: string }) => (
   <div className="bg-white rounded-2xl border border-gray-100 p-5 flex-1">
     <p className="text-sm text-gray-500 mb-2">{label}</p>
@@ -161,8 +100,6 @@ const StatTile = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-// Chart tab toggle
-type ChartTab = "Total Orders" | "Returns" | "Outstanding";
 const ChartTabs = ({
   active,
   onChange,
@@ -170,7 +107,7 @@ const ChartTabs = ({
   active: ChartTab;
   onChange: (v: ChartTab) => void;
 }) => {
-  const tabs: ChartTab[] = ["Total Orders", "Returns", "Outstanding"];
+  const tabs: ChartTab[] = ["Order Value", "Order Count", "Payments"];
   return (
     <div className="flex border border-gray-200 rounded-full overflow-hidden w-fit">
       {tabs.map((t) => (
@@ -178,9 +115,7 @@ const ChartTabs = ({
           key={t}
           onClick={() => onChange(t)}
           className={`px-5 py-2 text-sm font-semibold transition-all duration-200 ${
-            active === t
-              ? "bg-[#e8a020] text-white"
-              : "bg-white text-gray-500 hover:text-primary"
+            active === t ? "bg-[#e8a020] text-white" : "bg-white text-gray-500 hover:text-primary"
           }`}
         >
           {t}
@@ -190,10 +125,43 @@ const ChartTabs = ({
   );
 };
 
-// Orders area chart card
-const OrdersChartCard = () => {
-  const [tab, setTab] = useState<ChartTab>("Total Orders");
-  const data = CHART_DATA_BY_TAB[tab];
+const OrdersChartCard = ({
+  orders,
+  paymentEvents,
+}: {
+  orders: Order[];
+  paymentEvents: { date: string; amount: string }[];
+}) => {
+  const [tab, setTab] = useState<ChartTab>("Order Value");
+
+  const data = useMemo(() => {
+    const months = lastMonths(12);
+    const valueByMonth: Record<string, number> = {};
+    const countByMonth: Record<string, number> = {};
+    const payByMonth: Record<string, number> = {};
+
+    for (const o of orders) {
+      const k = monthKeyOf(o.createdAt);
+      valueByMonth[k] = (valueByMonth[k] ?? 0) + Number(o.totalAmount);
+      countByMonth[k] = (countByMonth[k] ?? 0) + 1;
+    }
+    for (const e of paymentEvents) {
+      const k = monthKeyOf(e.date);
+      payByMonth[k] = (payByMonth[k] ?? 0) + Math.abs(Number(e.amount));
+    }
+
+    return months.map((m) => ({
+      month: m.label,
+      value:
+        tab === "Order Value"
+          ? valueByMonth[m.key] ?? 0
+          : tab === "Order Count"
+            ? countByMonth[m.key] ?? 0
+            : payByMonth[m.key] ?? 0,
+    }));
+  }, [orders, paymentEvents, tab]);
+
+  const isCurrency = tab !== "Order Count";
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-5">
@@ -201,238 +169,350 @@ const OrdersChartCard = () => {
         <ChartTabs active={tab} onChange={setTab} />
       </div>
       <ResponsiveContainer width="100%" height={250}>
-        <AreaChart
-          data={data}
-          margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
-        >
+        <AreaChart data={data} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
           <defs>
             <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="#1a3a6a" stopOpacity={0.15} />
               <stop offset="95%" stopColor="#1a3a6a" stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid
-            strokeDasharray="3 3"
-            stroke="#F3F4F6"
-            vertical={false}
-          />
-          <XAxis
-            dataKey="month"
-            tick={{ fontSize: 10, fill: "#9CA3AF" }}
-            axisLine={false}
-            tickLine={false}
-          />
+          <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
+          <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#9CA3AF" }} axisLine={false} tickLine={false} />
           <YAxis
             tick={{ fontSize: 10, fill: "#9CA3AF" }}
             axisLine={false}
             tickLine={false}
-            tickFormatter={(v) => `${v}`}
+            tickFormatter={(v) => (isCurrency && v >= 1000 ? `${(v / 1000).toFixed(0)}k` : `${v}`)}
+            allowDecimals={false}
           />
           <Tooltip
-            contentStyle={{
-              borderRadius: 10,
-              border: "1px solid #E5E7EB",
-              fontSize: 12,
-            }}
+            contentStyle={{ borderRadius: 10, border: "1px solid #E5E7EB", fontSize: 12 }}
             formatter={(value) => [
-              typeof value === "number" ? value.toFixed(2) : value,
+              typeof value === "number" ? (isCurrency ? fmt(value) : String(value)) : value,
               tab,
             ]}
           />
-          <Area
-            type="monotone"
-            dataKey="value"
-            stroke="#1a3a6a"
-            strokeWidth={2}
-            fill="url(#areaGrad)"
-            dot={false}
-          />
+          <Area type="monotone" dataKey="value" stroke="#1a3a6a" strokeWidth={2} fill="url(#areaGrad)" dot={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
   );
 };
 
-// Custom donut label
-const DonutCenter = ({ cx, cy }: { cx: number; cy: number }) => (
-  <>
-    <text
-      x={cx}
-      y={cy - 6}
-      textAnchor="middle"
-      style={{ fontSize: 15, fontWeight: 700, fill: "#1a2a4a" }}
-    >
-      {REPAYMENTS.paidPct}%
-    </text>
-    <text
-      x={cx}
-      y={cy + 10}
-      textAnchor="middle"
-      style={{ fontSize: 10, fill: "#9CA3AF" }}
-    >
-      Credit Paid
-    </text>
-  </>
-);
+const RepaymentsSummaryCard = ({
+  totalPaid,
+  outstanding,
+  paidPct,
+  paymentsMade,
+  remainingPayments,
+  grid,
+}: {
+  totalPaid: number;
+  outstanding: number;
+  paidPct: number;
+  paymentsMade: number;
+  remainingPayments: number;
+  grid: { label: string; value: string }[];
+}) => {
+  const donut = [
+    { name: "Paid", value: paidPct || 0.01, color: "#1a3a6a" },
+    { name: "Outstanding", value: 100 - (paidPct || 0.01), color: "#E5E7EB" },
+  ];
+  return (
+    <div className="bg-white rounded-2xl border border-gray-100 p-5">
+      <p className="text-sm font-semibold text-gray-600 mb-4">Repayments Summary</p>
 
-// Repayments summary card
-const RepaymentsSummaryCard = () => (
-  <div className="bg-white rounded-2xl border border-gray-100 p-5">
-    <p className="text-sm font-semibold text-gray-600 mb-4">
-      Repayments Summary
-    </p>
-
-    {/* Donut + right stats */}
-    <div className="flex items-center gap-5 mb-5">
-      <div className="w-[120px] h-[120px] flex-shrink-0">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={DONUT_DATA}
-              cx="50%"
-              cy="50%"
-              innerRadius={38}
-              outerRadius={54}
-              dataKey="value"
-              startAngle={90}
-              endAngle={-270}
-              strokeWidth={0}
-              label={({ cx, cy }) => <DonutCenter cx={cx} cy={cy} />}
-              labelLine={false}
-            >
-              {DONUT_DATA.map((d) => (
-                <Cell key={d.name} fill={d.color} />
-              ))}
-            </Pie>
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
-
-      <div className="flex flex-col gap-3 flex-1">
-        <div>
-          <div className="w-5 h-1 bg-[#1a3a6a] rounded mb-1" />
-          <p className="text-xs text-gray-400">Total Paid Amount</p>
-          <p className="text-base font-bold text-primary">
-            {fmt(REPAYMENTS.totalPaid)}
-          </p>
+      <div className="flex items-center gap-5 mb-5">
+        <div className="relative w-[120px] h-[120px] flex-shrink-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={donut}
+                cx="50%"
+                cy="50%"
+                innerRadius={38}
+                outerRadius={54}
+                dataKey="value"
+                startAngle={90}
+                endAngle={-270}
+                strokeWidth={0}
+              >
+                {donut.map((d) => (
+                  <Cell key={d.name} fill={d.color} />
+                ))}
+              </Pie>
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <span className="text-[15px] font-bold text-[#1a2a4a] leading-none">{paidPct}%</span>
+            <span className="text-[10px] text-gray-400 mt-0.5">Paid</span>
+          </div>
         </div>
-        <div>
-          <p className="text-xs text-gray-400">Outstanding Amount</p>
-          <p className="text-base font-bold text-primary">
-            {fmt(REPAYMENTS.outstanding)}
-          </p>
+
+        <div className="flex flex-col gap-3 flex-1">
+          <div>
+            <div className="w-5 h-1 bg-[#1a3a6a] rounded mb-1" />
+            <p className="text-xs text-gray-400">Total Paid Amount</p>
+            <p className="text-base font-bold text-primary">{fmt(totalPaid)}</p>
+          </div>
+          <div>
+            <p className="text-xs text-gray-400">Outstanding Amount</p>
+            <p className="text-base font-bold text-primary">{fmt(outstanding)}</p>
+          </div>
         </div>
       </div>
-    </div>
 
-    {/* Payments made / remaining */}
-    <div className="flex justify-between py-3 border-t border-b border-gray-100 mb-4">
-      <p className="text-sm text-gray-500">
-        <span className="font-bold text-primary text-base mr-1">
-          {REPAYMENTS.totalPaymentsMade}
-        </span>
-        Total Payments Made
-      </p>
-      <p className="text-sm text-gray-500">
-        <span className="font-bold text-primary text-base mr-1">
-          {REPAYMENTS.remainingPayments}
-        </span>
-        Remaining Payments
-      </p>
-    </div>
+      <div className="flex justify-between py-3 border-t border-b border-gray-100 mb-4">
+        <p className="text-sm text-gray-500">
+          <span className="font-bold text-primary text-base mr-1">{paymentsMade}</span>
+          Payments Made
+        </p>
+        <p className="text-sm text-gray-500">
+          <span className="font-bold text-primary text-base mr-1">{remainingPayments}</span>
+          Remaining
+        </p>
+      </div>
 
-    {/* 2x2 status grid */}
-    <div className="grid grid-cols-2 gap-4">
-      {[
-        { label: "In-Transit", value: REPAYMENTS.inTransit },
-        { label: "Disputed", value: REPAYMENTS.disputed },
-        { label: "Returned", value: REPAYMENTS.returned },
-        { label: "Completed", value: REPAYMENTS.completed },
-      ].map((item) => (
-        <div key={item.label}>
-          <p className="text-xs font-semibold text-gray-400 mb-1">
-            {item.label}
-          </p>
-          <p className="text-base font-bold text-primary">{fmt(item.value)}</p>
-        </div>
-      ))}
+      <div className="grid grid-cols-2 gap-4">
+        {grid.map((item) => (
+          <div key={item.label}>
+            <p className="text-xs font-semibold text-gray-400 mb-1">{item.label}</p>
+            <p className="text-base font-bold text-primary">{item.value}</p>
+          </div>
+        ))}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
-// Upcoming payments card
-const UpcomingPaymentsCard = () => (
+type Upcoming = {
+  orderId: number;
+  orderRef: string;
+  amount: string;
+  dueDate: string;
+  installmentId: number;
+  overdue: boolean;
+};
+
+const UpcomingPaymentsCard = ({
+  rows,
+  onPay,
+  paying,
+}: {
+  rows: Upcoming[];
+  onPay: (installmentId: number) => void;
+  paying: boolean;
+}) => (
   <div className="bg-white rounded-2xl border border-gray-100 p-5">
-    <p className="text-sm font-semibold text-gray-600 mb-4">
-      Upcoming Payments
-    </p>
+    <p className="text-sm font-semibold text-gray-600 mb-4">Upcoming Payments</p>
 
-    {/* Table header */}
     <div className="grid grid-cols-[1fr_2fr_auto] gap-3 bg-gray-50 rounded-xl px-4 py-2.5 mb-2">
-      <p className="text-xs font-bold text-gray-400 uppercase tracking-wide">
-        Order ID
-      </p>
-      <p className="text-xs font-bold text-gray-400 uppercase tracking-wide">
-        Next Payment
-      </p>
+      <p className="text-xs font-bold text-gray-400 uppercase tracking-wide">Order</p>
+      <p className="text-xs font-bold text-gray-400 uppercase tracking-wide">Next Payment</p>
       <p />
     </div>
 
-    {/* Rows */}
-    <div className="flex flex-col gap-1">
-      {UPCOMING_PAYMENTS.map((p, i) => (
-        <div
-          key={i}
-          className="grid grid-cols-[1fr_2fr_auto] gap-3 items-center px-4 py-3 border-b border-gray-50 last:border-0"
-        >
-          <p className="text-sm font-semibold text-blue-600">{p.orderId}</p>
-          <div>
-            <p className="text-sm font-bold text-primary">{p.amount}</p>
-            <p className="text-xs text-gray-400">{p.due}</p>
+    {rows.length === 0 ? (
+      <p className="text-center text-xs text-gray-300 py-6">No upcoming payments</p>
+    ) : (
+      <div className="flex flex-col gap-1">
+        {rows.map((p) => (
+          <div
+            key={p.installmentId}
+            className="grid grid-cols-[1fr_2fr_auto] gap-3 items-center px-4 py-3 border-b border-gray-50 last:border-0"
+          >
+            <p className="text-sm font-semibold text-blue-600">#{p.orderId}</p>
+            <div>
+              <p className="text-sm font-bold text-primary">{fmt(Number(p.amount))}</p>
+              <p className={`text-xs ${p.overdue ? "text-red-500 font-semibold" : "text-gray-400"}`}>
+                {p.overdue ? "Overdue — " : "Due "} {formatDate(p.dueDate)}
+              </p>
+            </div>
+            <button
+              onClick={() => onPay(p.installmentId)}
+              disabled={paying}
+              className="bg-primary hover:bg-[#243a64] active:scale-[0.97] text-white text-xs font-bold px-4 py-2 rounded-lg transition-all duration-200 whitespace-nowrap disabled:opacity-50"
+            >
+              Pay Now
+            </button>
           </div>
-          <button className="bg-primary hover:bg-[#243a64] active:scale-[0.97] text-white text-xs font-bold px-4 py-2 rounded-lg transition-all duration-200 whitespace-nowrap">
-            Pay Now
-          </button>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    )}
+  </div>
+);
 
-    <p className="text-center text-xs text-gray-300 pt-3">
-      No upcoming payment
-    </p>
+// ─── Skeleton (first load) ────────────────────────────────────────────────────
+const Box = ({ className = "" }: { className?: string }) => (
+  <div className={`animate-pulse bg-gray-100 rounded-xl ${className}`} />
+);
+
+const DashboardSkeleton = () => (
+  <div className="flex gap-5">
+    <div className="flex-1 min-w-0 flex flex-col gap-4">
+      <div className="bg-white rounded-2xl border border-gray-100 p-5">
+        <Box className="h-4 w-40 mb-2" />
+        <Box className="h-7 w-32 mb-4" />
+        <Box className="h-3 w-full" />
+      </div>
+      <div className="flex gap-4">
+        {Array.from({ length: 2 }).map((_, i) => (
+          <div key={i} className="bg-white rounded-2xl border border-gray-100 p-5 flex-1">
+            <Box className="h-4 w-28 mb-2" />
+            <Box className="h-6 w-24" />
+          </div>
+        ))}
+      </div>
+      <div className="bg-white rounded-2xl border border-gray-100 p-5">
+        <Box className="h-9 w-64 mb-4 rounded-full" />
+        <Box className="h-[250px] w-full" />
+      </div>
+    </div>
+    <div className="w-[380px] flex-shrink-0 flex flex-col gap-4">
+      <div className="bg-white rounded-2xl border border-gray-100 p-5">
+        <Box className="h-4 w-40 mb-4" />
+        <div className="flex gap-5 mb-5">
+          <Box className="h-[120px] w-[120px] rounded-full" />
+          <div className="flex-1 flex flex-col gap-3">
+            <Box className="h-5 w-full" />
+            <Box className="h-5 w-full" />
+          </div>
+        </div>
+        <Box className="h-16 w-full" />
+      </div>
+      <div className="bg-white rounded-2xl border border-gray-100 p-5">
+        <Box className="h-4 w-36 mb-4" />
+        <Box className="h-28 w-full" />
+      </div>
+    </div>
   </div>
 );
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 const BuyerDashboardScreen = () => {
-  const user = useAppSelector(selectAuthUser);
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
 
-  console.log(user);
+  const profile = useAppSelector(selectBuyerProfile);
+  const orders = useAppSelector(selectMyOrders) as Order[];
+  const statement = useAppSelector(selectStatement);
+  const overview = useAppSelector(selectOverview);
+  const paying = useAppSelector(selectCheckoutLoading);
+
+  const ordersLoading = useAppSelector(selectMyOrdersLoading);
+  const statementLoading = useAppSelector(selectStatementLoading);
+
+  useEffect(() => {
+    dispatch(fetchMyBuyerProfile());
+    dispatch(fetchMyOrders());
+    dispatch(fetchStatement());
+    dispatch(fetchPaymentsOverview());
+  }, [dispatch]);
+
+  // Skeleton only on the first load, before any data has arrived.
+  const loading =
+    (ordersLoading || statementLoading) && orders.length === 0 && !statement;
+
+  const creditLimit = Number(profile?.creditLimit ?? 0);
+  const outstanding = Number(statement?.summary.totalOutstanding ?? 0);
+  const totalPaid = Number(statement?.summary.totalPaid ?? 0);
+  const totalFinanced = Number(statement?.summary.totalFinanced ?? 0);
+  const paidPct = totalFinanced > 0 ? Math.round((totalPaid / totalFinanced) * 100) : 0;
+
+  const totalOrders = orders.length;
+  const avgOrderValue = orders.length
+    ? orders.reduce((s, o) => s + Number(o.totalAmount), 0) / orders.length
+    : 0;
+
+  const paymentsMade = (statement?.entries ?? []).filter((e) => e.type === "PAYMENT").length;
+
+  const remainingPayments = overview.reduce(
+    (s, r) => s + (r.summary.totalCount - r.summary.paidCount),
+    0,
+  );
+  const overdueCount = overview.reduce(
+    (s, r) => s + r.installments.filter((it) => it.isOverdue).length,
+    0,
+  );
+  const activeCount = orders.filter((o) => o.status === "ACTIVE").length;
+  const completedCount = orders.filter((o) => o.status === "COMPLETED").length;
+
+  const upcoming: Upcoming[] = useMemo(() => {
+    const rows: Upcoming[] = [];
+    for (const r of overview) {
+      const id = r.summary.nextDueId;
+      if (!id) continue;
+      const it = r.installments.find((x) => x.id === id);
+      if (!it) continue;
+      rows.push({
+        orderId: r.order.id,
+        orderRef: r.order.orderRef,
+        amount: it.amount,
+        dueDate: it.dueDate,
+        installmentId: it.id,
+        overdue: it.isOverdue,
+      });
+    }
+    // Soonest / most overdue first.
+    return rows.sort(
+      (a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime(),
+    );
+  }, [overview]);
+
+  const handlePay = async (installmentId: number) => {
+    const result = await dispatch(startInstallmentCheckout({ installmentId }));
+    if (startInstallmentCheckout.fulfilled.match(result)) {
+      window.location.href = result.payload.url;
+    } else {
+      toast.error((result.payload as string) || "Could not start payment");
+    }
+  };
+
+  if (loading) {
+    return (
+      <SidebarBuyer>
+        <DashboardSkeleton />
+      </SidebarBuyer>
+    );
+  }
+
   return (
     <SidebarBuyer>
       <div className="flex gap-5">
-        {/* ── Left column ── */}
+        {/* Left column */}
         <div className="flex-1 min-w-0 flex flex-col gap-4">
-          {/* Credit limit */}
-          <CreditLimitCard />
+          <CreditLimitCard creditLimit={creditLimit} utilised={outstanding} />
 
-          {/* Stat tiles */}
           <div className="flex gap-4">
-            <StatTile label="Total Orders" value={String(TOTAL_ORDERS)} />
-            <StatTile
-              label="Monthly Avg Order Value"
-              value={fmt(MONTHLY_AVG)}
-            />
+            <StatTile label="Total Orders" value={String(totalOrders)} />
+            <StatTile label="Avg Order Value" value={fmt(avgOrderValue)} />
           </div>
 
-          {/* Area chart */}
-          <OrdersChartCard />
+          <OrdersChartCard orders={orders} paymentEvents={statement?.entries ?? []} />
         </div>
 
-        {/* ── Right column ── */}
+        {/* Right column */}
         <div className="w-[380px] flex-shrink-0 flex flex-col gap-4">
-          <RepaymentsSummaryCard />
-          <UpcomingPaymentsCard />
+          <RepaymentsSummaryCard
+            totalPaid={totalPaid}
+            outstanding={outstanding}
+            paidPct={paidPct}
+            paymentsMade={paymentsMade}
+            remainingPayments={remainingPayments}
+            grid={[
+              { label: "Total Financed", value: fmt(totalFinanced) },
+              { label: "Active Financings", value: String(activeCount) },
+              { label: "Completed Orders", value: String(completedCount) },
+              { label: "Overdue Installments", value: String(overdueCount) },
+            ]}
+          />
+          <UpcomingPaymentsCard rows={upcoming} onPay={handlePay} paying={paying} />
+          <button
+            onClick={() => navigate("/buyer/payments")}
+            className="text-sm font-semibold text-blue-600 underline cursor-pointer hover:text-blue-700 self-start"
+          >
+            View all payments
+          </button>
         </div>
       </div>
     </SidebarBuyer>
